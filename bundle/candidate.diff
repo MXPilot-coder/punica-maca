@@ -1,0 +1,170 @@
+--- a/src/punica/ops/__init__.py
++++ b/src/punica/ops/__init__.py
+@@ -1,6 +1,13 @@
+ import torch
+ 
+-import punica.ops._kernels as _kernels
++try:
++    import punica.ops._kernels as _kernels
++except ModuleNotFoundError as exc:
++    if exc.name != 'punica.ops._kernels':
++        raise
++    _kernels = None
++
++HAS_SGMV_KERNELS = _kernels is not None
+ from punica.utils.kvcache import BatchedKvCache
+ 
+ _cache_buf = {}
+@@ -282,6 +289,27 @@
+     v = torch.zeros((x.size(0), lora_rank), dtype=x.dtype, device=x.device)
+     _kernels.sgmv_cutlass(v, x, wa_ptr, s, tmp, layer_idx)
+     _kernels.sgmv_cutlass(y, v, wb_ptr, s, tmp, layer_idx)
++
++
++def add_lora_sgmv_torch(y, x, weights, lengths, layer_idx):
++    """Accumulate segmented low-rank projections on the input GPU."""
++    if not x.is_cuda or y.device != x.device:
++        raise ValueError('Segmented LoRA requires colocated GPU tensors')
++    if len(weights) != len(lengths) or sum(lengths) != x.size(0):
++        raise ValueError('Invalid LoRA segment lengths')
++    if y.size(0) != x.size(0) or any(n < 0 for n in lengths):
++        raise ValueError('Invalid LoRA batch shape')
++    start = 0
++    for weight, length in zip(weights, lengths):
++        end = start + length
++        if length:
++            a = weight.wa[layer_idx]
++            b = weight.wb[layer_idx]
++            if a.device != x.device or b.device != x.device:
++                raise ValueError('LoRA weights must reside on the input GPU')
++            low_rank = torch.mm(x[start:end], a.to(dtype=x.dtype).t())
++            y[start:end].addmm_(low_rank, b.to(dtype=x.dtype))
++        start = end
+ 
+ 
+ def add_lora_sgmv_custom_cutlass(
+--- a/src/punica/__init__.py
++++ b/src/punica/__init__.py
+@@ -1,5 +1,10 @@
+ from . import ops as ops
+-from ._build_meta import __version__ as __version__
++try:
++    from ._build_meta import __version__ as __version__
++except ModuleNotFoundError as exc:
++    if exc.name != 'punica._build_meta':
++        raise
++    __version__ = None
+ from .models.llama import (
+     LlamaForCausalLM as LlamaForCausalLM,
+     LlamaModel as LlamaModel,
+--- a/src/punica/utils/lora.py
++++ b/src/punica/utils/lora.py
+@@ -62,6 +62,8 @@
+     def __init__(self, weights: Sequence[LoraWeight]):
+         assert len(weights) > 0
+         device = weights[0].device
++        # Keep the tensors alive and accessible to non-pointer backends.
++        self.weights = tuple(weights)
+         self.wa_ptr = torch.tensor(
+             [w.wa.data_ptr() for w in weights], dtype=torch.int64, device=device
+         )
+--- a/src/punica/models/llama_lora.py
++++ b/src/punica/models/llama_lora.py
+@@ -100,6 +100,7 @@
+ class BatchedLlamaLoraWeight:
+     def __init__(self, weights: list[LlamaLoraWeight], lens: list[int]):
+         assert len(weights) == len(lens)
++        self.lengths = tuple(lens)
+         device = weights[0].q.wa.device
+         self.q = BatchedLoraWeight([w.q for w in weights])
+         self.k = BatchedLoraWeight([w.k for w in weights])
+@@ -263,51 +264,46 @@
+         x: torch.Tensor,
+         lora: BatchedLlamaLoraWeight,
+     ) -> torch.Tensor:
+-        with torch.cuda.nvtx.range("gate_proj"):
+-            gate = self.gate_proj(x)
+-        with torch.cuda.nvtx.range("lora_gate"):
+-            add_lora(
+-                gate,
+-                x,
+-                lora.gate.wa_ptr,
+-                lora.gate.wb_ptr,
+-                lora.segment,
+-                self.layer_idx,
+-                lora.rank,
+-            )
+-        with torch.cuda.nvtx.range("gate_act"):
++        from punica.ops import HAS_SGMV_KERNELS, add_lora_sgmv_torch
++
++        native = HAS_SGMV_KERNELS
++        profile = torch.cuda.nvtx.range if native else torch.profiler.record_function
++        output_dtype = x.dtype
++        if not native:
++            if not x.is_cuda:
++                raise ValueError('LoRA inference requires GPU inputs')
++            # Accumulate both branches in FP32 before rounding the layer output.
++            if x.dtype in (torch.float16, torch.bfloat16):
++                x = x.float()
++
++        def project(name, linear, inputs, batched):
++            with profile(name + '_proj'):
++                if native:
++                    out = linear(inputs)
++                else:
++                    out = nn.functional.linear(
++                        inputs, linear.weight.to(dtype=inputs.dtype)
++                    )
++            with profile('lora_' + name):
++                if native:
++                    add_lora(
++                        out, inputs, batched.wa_ptr, batched.wb_ptr,
++                        lora.segment, self.layer_idx, lora.rank,
++                    )
++                else:
++                    add_lora_sgmv_torch(
++                        out, inputs, batched.weights, lora.lengths, self.layer_idx
++                    )
++            return out
++
++        gate = project('gate', self.gate_proj, x, lora.gate)
++        with profile('gate_act'):
+             gate = self.act_fn(gate)
+-
+-        with torch.cuda.nvtx.range("up_proj"):
+-            up = self.up_proj(x)
+-        with torch.cuda.nvtx.range("lora_up"):
+-            add_lora(
+-                up,
+-                x,
+-                lora.up.wa_ptr,
+-                lora.up.wb_ptr,
+-                lora.segment,
+-                self.layer_idx,
+-                lora.rank,
+-            )
+-
+-        with torch.cuda.nvtx.range("gate_up"):
++        up = project('up', self.up_proj, x, lora.up)
++        with profile('gate_up'):
+             t = gate * up
+-
+-        with torch.cuda.nvtx.range("down_proj"):
+-            down = self.down_proj(t)
+-        with torch.cuda.nvtx.range("lora_down"):
+-            add_lora(
+-                down,
+-                t,
+-                lora.down.wa_ptr,
+-                lora.down.wb_ptr,
+-                lora.segment,
+-                self.layer_idx,
+-                lora.rank,
+-            )
+-
+-        return down
++        down = project('down', self.down_proj, t, lora.down)
++        return down if native else down.to(dtype=output_dtype)
+ 
+ 
+ class LlamaRMSNorm(nn.Module):

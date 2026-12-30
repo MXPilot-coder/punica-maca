@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "run_id": "c550-punica-20261228",
+  "source": {
+    "repository_url": "https://github.com/punica-ai/punica",
+    "commit": "591b59899f0a20760821785d06b331c8a2e5cb86",
+    "license": "Apache-2.0"
+  },
+  "evidence": {
+    "execution": "local_on_c550",
+    "status": "measured",
+    "outcome": "bounded_local_pass",
+    "review": "paired-local",
+    "formal_e2": false,
+    "performance_claim": false
+  },
+  "files": [
+    {
+      "path": "candidate.diff",
+      "kind": "source_diff",
+      "sha256": "ea680511499d21eb5db97b70a9962d69d10cea51b1d201a2e89097ccc1d0557e",
+      "size_bytes": 6082
+    },
+    {
+      "path": "environment.json",
+      "kind": "environment",
+      "sha256": "8549bf95557c5e694639845fb7c1caf369b918f694ac7ad6a31d72a37725af5f",
+      "size_bytes": 595
+    },
+    {
+      "path": "evaluate.py",
+      "kind": "source_code",
+      "sha256": "3ea1c0fc782939639c1fe82814b3be5a7ad4ceca48ead8fbb0ee96954d1b3c65",
+      "size_bytes": 7558
+    },
+    {
+      "path": "EVALUATION.md",
+      "kind": "documentation",
+      "sha256": "fe679639c6d09d358d8f79a3a2763143f0d419bd3e788ae5c3648127621bcffc",
+      "size_bytes": 2007
+    },
+    {
+      "path": "EVALUATION.zh-CN.md",
+      "kind": "documentation",
+      "sha256": "fdfe5737fa943c3e26885bc4bb2a00dedd5a920c08c89ff222798f7765e1a7db",
+      "size_bytes": 1964
+    },
+    {
+      "path": "LICENSE",
+      "kind": "license",
+      "sha256": "407eb5060f6c696317258792964cbaee1558795ececb04c3d94089355cca1b26",
+      "size_bytes": 11752
+    },
+    {
+      "path": "README.md",
+      "kind": "documentation",
+      "sha256": "df6eaf55b74f452a89fb96f2cd0bfa0409addb6a0feeebbc6c2740b2c28ac014",
+      "size_bytes": 2858
+    },
+    {
+      "path": "README.zh-CN.md",
+      "kind": "documentation",
+      "sha256": "c498c2315c325c70ab64cf786128f0450b9bf6c50a2f350c310e3381175e2711",
+      "size_bytes": 2826
+    },
+    {
+      "path": "records/patched.json",
+      "kind": "correctness_report",
+      "sha256": "a6ae4522c0e852ffbd3c0cf02748c494306bcdcbaa48210418018a6dcd0f45a6",
+      "size_bytes": 2142
+    },
+    {
+      "path": "records/stock.json",
+      "kind": "correctness_report",
+      "sha256": "8920acdfbd8793b9acdea504d35f6552b2748a4729727bfda7cbaaafa2ad06eb",
+      "size_bytes": 421
+    },
+    {
+      "path": "requirements.txt",
+      "kind": "environment",
+      "sha256": "4178602ea0ecba8bad546820fa78f39599d4c49adb7538d84ea86a0dcf0fd280",
+      "size_bytes": 55
+    },
+    {
+      "path": "results.json",
+      "kind": "correctness_report",
+      "sha256": "5b74b2103f2e06e13754438dad0f660f5a0048d9b9b7e256155f9aef1a22c55d",
+      "size_bytes": 1068
+    },
+    {
+      "path": "test-suite.json",
+      "kind": "manifest",
+      "sha256": "dd9af5bc6a8451792b6aa4e2575b978897e8f9919ec847284909db0e613f6b02",
+      "size_bytes": 2362
+    },
+    {
+      "path": "tests/case.py",
+      "kind": "source_code",
+      "sha256": "9e5460af9adffd063757ef9473bee0973ae14aa96f99d90a9f2dd281143f027b",
+      "size_bytes": 3655
+    },
+    {
+      "path": "tests/verify.py",
+      "kind": "source_code",
+      "sha256": "90c9f057f9e9babe1e646100a58c167304615b81c5b0ba288776bd01675436f2",
+      "size_bytes": 2705
+    }
+  ],
+  "manifest_sha256": "adef3b009d50c5b71fd6495de6a953344c516a3f233de630d66969b150ab1808"
+}

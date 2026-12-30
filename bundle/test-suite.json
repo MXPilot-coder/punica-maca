@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "project": "punica",
+  "source": {
+    "repository_url": "https://github.com/punica-ai/punica",
+    "commit": "591b59899f0a20760821785d06b331c8a2e5cb86",
+    "license": "Apache-2.0"
+  },
+  "archive_sha256": "a88d20734147bf9c104d16ec557a46bd404660ff6379856eafcb798516c7a2e1",
+  "after": {
+    "stock": {
+      "src/punica/ops/__init__.py": "2e5363250805e3c810a97d38eee435216f10c8f19f423c84b8cc4cc6905f9cd0",
+      "src/punica/__init__.py": "23e0925e6445d537eb1c093742686f60deaba8c8a9a0a5b5ab67aa00bafa687e",
+      "src/punica/utils/lora.py": "f2979e7daef19620fda6fcd25883d1c73f957bf40f644ab87b7511bbeb30a8f0",
+      "src/punica/models/llama_lora.py": "ed13330a92de3b66234f1e50c08f8e47e08eb257d4ecf0358f817f1da7eee6da"
+    },
+    "candidate": {
+      "src/punica/ops/__init__.py": "1f5c74061f145380240683eb4d952b849d38163dd3546e470b4ea6e0026d4d7f",
+      "src/punica/__init__.py": "1943fcade67a33dfacac7a0b7faa89138aa327bbb0039b366aa98aae0578cde7",
+      "src/punica/utils/lora.py": "7a61bdcc74a6fc81938e1eea89195c46e572f73520488897210734a3b98fcd6c",
+      "src/punica/models/llama_lora.py": "54e1a27e263fe151c55dea242b7f1f7f2f1de2a069aa8c6a9f60786408a2e097"
+    }
+  },
+  "frames": {},
+  "evaluator": "evaluate.py",
+  "result": "results.json",
+  "command": "python3 -IB evaluate.py --run --archive upstream.tar.gz",
+  "entry": "verify.py",
+  "marker": "ACCEPTANCE_CHECKS_OK",
+  "fixtures": [
+    {
+      "type": "seeded_python",
+      "path": "tests/case.py",
+      "sha256": "9e5460af9adffd063757ef9473bee0973ae14aa96f99d90a9f2dd281143f027b"
+    }
+  ],
+  "cases": [
+    {
+      "id": "stock",
+      "variant": "stock",
+      "driver": "paired",
+      "seed": 231219,
+      "expected_rc": 1,
+      "required": true,
+      "zh": "核对原版阻塞",
+      "en": "Confirm the original baseline failure",
+      "failure_contains": [
+        "ModuleNotFoundError: No module named 'punica.ops._kernels'"
+      ],
+      "reject": [],
+      "require_over": false
+    },
+    {
+      "id": "patched",
+      "variant": "candidate",
+      "driver": "paired",
+      "seed": 231219,
+      "expected_rc": 0,
+      "required": true,
+      "zh": "核对设备输出、CPU 参考和退出状态",
+      "en": "Check device output, CPU reference and exit status",
+      "failure_contains": [],
+      "reject": [],
+      "require_over": false
+    }
+  ]
+}
